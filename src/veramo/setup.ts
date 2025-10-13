@@ -22,7 +22,7 @@ import {
   migrations,
 } from "@veramo/data-store";
 import { DataSource } from "typeorm";
-import { JwkDIDProvider } from "@veramo/did-provider-jwk";
+import { getDidJwkResolver, JwkDIDProvider } from "@veramo/did-provider-jwk";
 
 const DATABASE_FILE = "database.sqlite";
 
@@ -65,7 +65,10 @@ export const agent = createAgent<
       },
     }),
     new DIDResolverPlugin({
-      resolver: new Resolver({ ...getDidKeyResolver() }),
+      resolver: new Resolver({
+        ...getDidKeyResolver(),
+        ...getDidJwkResolver(),
+      }),
     }),
     new CredentialPlugin(),
   ],

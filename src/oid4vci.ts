@@ -9,9 +9,6 @@ import {
   type ProofOfPossessionCallbacks,
   type IssuerMetadata,
 } from "@sphereon/oid4vci-common";
-import debug from "debug";
-
-debug.enable("*");
 
 interface CreateCredentialOfferResponse {
   uri: string;
@@ -40,9 +37,9 @@ async function getCredentialOffer(
           },
         },
         credentialDataSupplierInput: {
-          firstName: "Hello",
-          lastName: "World",
-          email: "hello.world@example.com",
+          firstName: "isma",
+          lastName: "polis",
+          email: "hello.world@gmail.com",
         },
       }),
     }
@@ -52,6 +49,9 @@ async function getCredentialOffer(
 }
 
 async function signCallback(args: Jwt, kid?: string): Promise<string> {
+  console.log("Sign callback called with args: " + JSON.stringify(args));
+  console.log("Using kid on callback: " + kid);
+
   const getSigner = (identifier: IIdentifier): jwt.Signer => {
     const key = identifier.keys[0];
     return (data: string | Uint8Array): Promise<string> =>
@@ -91,14 +91,16 @@ async function signCallback(args: Jwt, kid?: string): Promise<string> {
     return jwt.createJWT(fullPayload, opts, header);
   }
 
-  // aquí deberías tener el identifier cargado en tu agente
-  if (!kid) {
-    throw new Error("Key ID (kid) is undefined");
-  }
-  const identifier = await agent.didManagerGet({ did: kid });
+  //This should get the correct identifier based on the kid passed in the args
+  //For simplicity we just get the first one we created
+  const identifier = await agent.didManagerGetByAlias({ alias: "my-jwk" });
 
   // Casting because veramo jwt typ just accept "JWT"
-  const header: any = { alg: args.header.alg, typ: "openid4vci-proof+jwt" };
+  const header: any = {
+    alg: args.header.alg,
+    typ: "openid4vci-proof+jwt",
+    kid: kid,
+  };
 
   return signJWT({
     identifier,
@@ -132,12 +134,22 @@ async function main() {
     signCallback,
   };
 
-  const kid = await agent
-    .didManagerGetOrCreate({ alias: "my-jwk", provider: "did:jwk" })
-    .then((did) => did.did);
-  if (!kid) {
+  const did = await agent.didManagerGetOrCreate({
+    alias: "my-jwk",
+    provider: "did:jwk",
+  });
+  if (!did) {
     throw new Error("No DID found for the specified provider");
   }
+  console.log("Using did: " + JSON.stringify(did));
+
+  const did_document = await agent.resolveDid({ didUrl: did.did });
+
+  const kid = did_document.didDocument?.verificationMethod?.[0]?.id;
+  if (!kid) {
+    throw new Error("No verification method found for the DID");
+  }
+  console.log("Using kid: " + kid);
 
   const credentialResponse = await client.acquireCredentials({
     credentialTypes: "DIIPv2",
@@ -147,7 +159,17 @@ async function main() {
     kid,
     jti: v4(),
   });
-  console.log(credentialResponse.credential);
+  console.log(JSON.stringify(credentialResponse, null, 2));
+
+  const credential = credentialResponse.credential as string;
+  if (!credential) {
+    throw new Error("No credential received");
+  }
+
+  const decoded = jwt.decodeJWT(credential);
+  console.log(
+    "Decoded credential: " + JSON.stringify(decoded.payload.vc, null, 2)
+  );
 }
 
-main().catch(console.log);
+main().catch(console.error);
