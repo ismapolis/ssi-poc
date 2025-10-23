@@ -1,4 +1,9 @@
-import type { CreateAuthRequestResponse } from "./types.js";
+export interface CreateAuthRequestResponse {
+  authRequestURI: string;
+  authStatusURI: string;
+  correlationId: string;
+  definitionId: string;
+}
 
 export async function getAuthRequest(
   definitionId: string

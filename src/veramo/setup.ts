@@ -20,6 +20,8 @@ import {
   DIDStore,
   PrivateKeyStore,
   migrations,
+  DataStoreORM,
+  DataStore,
 } from "@veramo/data-store";
 import { DataSource } from "typeorm";
 import { getDidJwkResolver, JwkDIDProvider } from "@veramo/did-provider-jwk";
@@ -71,5 +73,7 @@ export const agent = createAgent<
       }),
     }),
     new CredentialPlugin(),
+    new DataStore(dbConnection),
+    new DataStoreORM(dbConnection),
   ],
 });

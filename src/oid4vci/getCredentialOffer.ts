@@ -1,5 +1,9 @@
 import { v4 } from "uuid";
-import type { CreateCredentialOfferResponse } from "./types.js";
+
+export interface CreateCredentialOfferResponse {
+  uri: string;
+  userPinRequired: boolean;
+}
 
 export async function getCredentialOffer(): Promise<CreateCredentialOfferResponse> {
   const credentialOffer = await fetch(
@@ -21,7 +25,7 @@ export async function getCredentialOffer(): Promise<CreateCredentialOfferRespons
         credentialDataSupplierInput: {
           firstName: "isma",
           lastName: "polis",
-          email: "hello.world@gmail.com",
+          emailAddress: "hello.world@gmail.com",
         },
       }),
     }

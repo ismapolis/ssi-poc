@@ -5,12 +5,13 @@ import {
   type ProofOfPossessionCallbacks,
   type IssuerMetadata,
 } from "@sphereon/oid4vci-common";
-import * as jwt from "did-jwt";
 import { agent } from "../veramo/setup.js";
 import { getCredentialOffer } from "./getCredentialOffer.js";
 import { signCallback } from "./signCallback.js";
+import {} from "did-jwt-vc";
+import { SupportedKeyTypes } from "@veramo/utils";
 
-export async function mainFlow() {
+export async function getCredentialFlow() {
   const metadata_response = await fetch(
     "https://ssi.dutchblockchaincoalition.org/agent/.well-known/openid-credential-issuer"
   );
@@ -20,7 +21,10 @@ export async function mainFlow() {
   const uri = await getCredentialOffer();
   console.log("Credential offer: " + JSON.stringify(uri));
 
-  const client = await OpenID4VCIClient.fromURI({ uri: uri.uri });
+  const client = await OpenID4VCIClient.fromURI({
+    uri: uri.uri,
+    retrieveServerMetadata: true,
+  });
   const accessToken = await client.acquireAccessToken();
   console.log("Access token: " + JSON.stringify(accessToken));
 
@@ -29,6 +33,9 @@ export async function mainFlow() {
   const did = await agent.didManagerGetOrCreate({
     alias: "my-jwk",
     provider: "did:jwk",
+    options: {
+      keyType: SupportedKeyTypes.Secp256r1,
+    },
   });
   if (!did) throw new Error("No DID found for the specified provider");
   console.log("Using did: " + JSON.stringify(did));
@@ -42,7 +49,7 @@ export async function mainFlow() {
     credentialTypes: "DIIPv2",
     proofCallbacks: callbacks,
     format: "jwt_vc_json",
-    alg: Alg.ES256K,
+    alg: Alg.ES256,
     kid,
     jti: v4(),
   });
@@ -51,8 +58,16 @@ export async function mainFlow() {
   const credential = credentialResponse.credential as string;
   if (!credential) throw new Error("No credential received");
 
-  const decoded = jwt.decodeJWT(credential);
+  const verificationResult = await agent.verifyCredential({
+    credential: credential,
+  });
   console.log(
-    "Decoded credential: " + JSON.stringify(decoded.payload.vc, null, 2)
+    "Credential verification result: " +
+      JSON.stringify(verificationResult.verifiableCredential, null, 2)
   );
+
+  const result = await agent.dataStoreSaveVerifiableCredential({
+    verifiableCredential: verificationResult.verifiableCredential,
+  });
+  console.log("Saved credential: " + JSON.stringify(result, null, 2));
 }
